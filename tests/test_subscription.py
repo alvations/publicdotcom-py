@@ -382,3 +382,98 @@ class TestSubscriptionConfig(unittest.TestCase):
         self.assertFalse(config.retry_on_error)
         self.assertEqual(config.max_retries, 10)
         self.assertFalse(config.exponential_backoff)
+
+
+class TestFetchQuotesRetryExceptionCoverage(unittest.TestCase):
+    """Regression tests: the retry loop must catch real-world transient errors.
+
+    Before this fix _fetch_quotes_with_retry caught the built-in
+    ``ConnectionError``, which is NOT a parent of
+    ``requests.exceptions.ConnectionError``. A transient network failure in
+    the underlying ``get_quotes`` call therefore bypassed the config-driven
+    retry entirely.
+    """
+
+    def setUp(self) -> None:
+        import asyncio
+        self.mock_get_quotes = MagicMock()
+        self.manager = PriceSubscriptionManager(self.mock_get_quotes)
+        self.instruments = [OrderInstrument(symbol="AAPL", type=InstrumentType.EQUITY)]
+        self.loop = asyncio.new_event_loop()
+        self.manager.loop = self.loop
+
+    def tearDown(self) -> None:
+        self.loop.close()
+
+    def _run(self, coro):  # helper
+        return self.loop.run_until_complete(coro)
+
+    def test_retries_on_requests_connection_error(self) -> None:
+        import requests
+        quote = Quote(
+            instrument=self.instruments[0],
+            outcome=QuoteOutcome.SUCCESS,
+            last=Decimal("1"),
+        )
+        self.mock_get_quotes.side_effect = [
+            requests.exceptions.ConnectionError("refused"),
+            [quote],
+        ]
+        config = SubscriptionConfig(
+            polling_frequency_seconds=0.1,
+            retry_on_error=True,
+            max_retries=1,
+            exponential_backoff=False,
+        )
+        # patch sleep to make the test fast
+        import public_api_sdk.subscription_manager as sm
+        original_sleep = sm.asyncio.sleep
+
+        async def fast_sleep(_seconds):
+            pass
+
+        sm.asyncio.sleep = fast_sleep  # type: ignore[assignment]
+        try:
+            result = self._run(
+                self.manager._fetch_quotes_with_retry(self.instruments, config)
+            )
+        finally:
+            sm.asyncio.sleep = original_sleep  # type: ignore[assignment]
+
+        self.assertEqual(result, [quote])
+        self.assertEqual(self.mock_get_quotes.call_count, 2)
+
+    def test_retries_on_api_error_subclass(self) -> None:
+        """APIError (incl. ServerError/RateLimitError) should trigger retry."""
+        from public_api_sdk.exceptions import ServerError
+        quote = Quote(
+            instrument=self.instruments[0],
+            outcome=QuoteOutcome.SUCCESS,
+            last=Decimal("1"),
+        )
+        self.mock_get_quotes.side_effect = [
+            ServerError("upstream down", 502, {}),
+            [quote],
+        ]
+        config = SubscriptionConfig(
+            polling_frequency_seconds=0.1,
+            retry_on_error=True,
+            max_retries=1,
+            exponential_backoff=False,
+        )
+        import public_api_sdk.subscription_manager as sm
+        original_sleep = sm.asyncio.sleep
+
+        async def fast_sleep(_seconds):
+            pass
+
+        sm.asyncio.sleep = fast_sleep  # type: ignore[assignment]
+        try:
+            result = self._run(
+                self.manager._fetch_quotes_with_retry(self.instruments, config)
+            )
+        finally:
+            sm.asyncio.sleep = original_sleep  # type: ignore[assignment]
+
+        self.assertEqual(result, [quote])
+        self.assertEqual(self.mock_get_quotes.call_count, 2)
