@@ -389,12 +389,12 @@ class PublicApiClient:
         the potential financial implications of the strategy.
 
         Args:
-            preflight_request: PreflightRequest
+            preflight_request: PreflightMultiLegRequest
             account_id: Account ID (optional if `default_account_number` is set)
 
         Returns:
             Response contains estimated costs, fees, and other information
-            needed before placing a single-leg order.
+            needed before placing a multi-leg order.
         """
         account_id = self.__get_account_id(account_id)
         self.auth_manager.refresh_token_if_needed()
@@ -472,9 +472,10 @@ class PublicApiClient:
         account_id: Optional[str] = None,
     ) -> Order:
         """
-        Retrieves the status and details of a specific order for the given account.\n\n
+        Retrieves the status and details of a specific order for the given account.
+
         Note: Order placement is asynchronous. This endpoint may return an error
-        if the order has not yet been indexed for retrieval.\nIn some cases,
+        if the order has not yet been indexed for retrieval. In some cases,
         the order may already be active in the market but momentarily not yet
         visible through the API due to eventual consistency.
 
@@ -498,9 +499,10 @@ class PublicApiClient:
         account_id: Optional[str] = None,
     ) -> None:
         """
-        Submits an asynchronous request to cancel the specified order.\n\n
+        Submits an asynchronous request to cancel the specified order.
+
         Note: While most cancellations are processed immediately during market
-        hours, this is not guaranteed.\nAlways use the `get_order` method to
+        hours, this is not guaranteed. Always use the `get_order` method to
         confirm whether the order has been cancelled.
 
         Args:

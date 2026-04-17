@@ -667,3 +667,31 @@ class TestClose:
         client._subscription_manager.stop.assert_called_once()
         client._order_subscription_manager.stop.assert_called_once()
         client.api_client.close.assert_called_once()
+
+
+class TestDocstringsHaveNoLiteralEscapes:
+    """Regression test: public method docstrings must not contain literal "\\n".
+
+    Previously, get_order/cancel_order had stray "\\n\\n" / "\\n" tokens in their
+    bodies. Python interprets those as newlines, producing triple-blank lines
+    in ``help()`` output and rendered Sphinx docs. Detect any regression.
+    """
+
+    def test_no_stray_backslash_n_in_client_methods(self) -> None:
+        import inspect
+        from public_api_sdk.public_api_client import PublicApiClient
+
+        for name, member in inspect.getmembers(PublicApiClient, predicate=inspect.isfunction):
+            if name.startswith("_"):
+                continue
+            doc = inspect.getdoc(member)
+            if doc is None:
+                continue
+            # doc has real newlines; a literal "\n" in source shows up as two chars here
+            # but inspect.getdoc normalizes newlines. Easier check: look at raw __doc__.
+            raw = member.__doc__ or ""
+            # triple consecutive newlines indicate a stray "\n\n" escape sequence
+            assert "\n\n\n" not in raw, (
+                f"PublicApiClient.{name} docstring has triple-newline run, "
+                f"likely a stray literal '\\n' escape sequence."
+            )
