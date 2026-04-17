@@ -5,7 +5,7 @@ Demonstrates the AsyncPublicApiClient, including:
   - API-key authentication via async context manager (no manual cleanup needed)
   - Concurrent account + portfolio fetch with asyncio.gather
   - One-off quote snapshot before subscribing
-  - Cancel-and-replace an open order (crypto/options only; equity coming soon)
+  - Cancel-and-replace an open order (equity, crypto, and options all supported)
   - Two independent async price subscriptions (one per symbol, 1-second polling)
   - Async callbacks with bid-ask spread and percentage-change tracking
   - Mid-run pause and resume of an individual subscription
@@ -198,8 +198,8 @@ async def main() -> None:
 
         # --- Cancel and replace an existing order -------------------------
         #
-        # NOTE: cancel-and-replace currently supports crypto (quantity-based)
-        # orders and options orders only. Equity support is coming soon.
+        # NOTE: cancel-and-replace supports equity, crypto (quantity-based),
+        # and options orders. Equity support was added on 2026-03-26.
         #
         # Uncomment and fill in a real open order ID to try this live.
         #

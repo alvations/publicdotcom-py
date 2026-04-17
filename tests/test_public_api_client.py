@@ -669,6 +669,40 @@ class TestClose:
         client.api_client.close.assert_called_once()
 
 
+class TestDocumentationIsCurrent:
+    """Regression guards against documentation drift from the real API.
+
+    The public.com changelog is authoritative; these checks catch stale
+    capability claims that have been refuted by a subsequent API change.
+    """
+
+    def test_no_outdated_equity_cancel_replace_disclaimer(self) -> None:
+        """Equity cancel-and-replace was added on 2026-03-26 per the changelog.
+
+        Any example/README still saying 'equity coming soon' is misleading.
+        """
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parent.parent
+        paths_to_check = [
+            repo_root / "README.md",
+            *(repo_root / "examples").glob("*.py"),
+        ]
+        offenders = []
+        for path in paths_to_check:
+            if not path.exists():
+                continue
+            text = path.read_text(encoding="utf-8").lower()
+            if "equity support is coming soon" in text:
+                offenders.append(str(path.relative_to(repo_root)))
+            if "crypto/options only" in text:
+                offenders.append(str(path.relative_to(repo_root)))
+        assert not offenders, (
+            f"Outdated 'equity coming soon' claim found in: {offenders}. "
+            f"Equity cancel-and-replace was released 2026-03-26."
+        )
+
+
 class TestDocstringsHaveNoLiteralEscapes:
     """Regression test: public method docstrings must not contain literal "\\n".
 
