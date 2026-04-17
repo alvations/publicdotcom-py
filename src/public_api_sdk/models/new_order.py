@@ -220,7 +220,7 @@ class NewOrder:
         else:
             target_statuses = target_status
 
-        start_time = time.time()
+        start_time = time.monotonic()
 
         while True:
             order = self.get_details()
@@ -230,7 +230,7 @@ class NewOrder:
 
             # check timeout
             if timeout is not None:
-                elapsed = time.time() - start_time
+                elapsed = time.monotonic() - start_time
                 if elapsed >= timeout:
                     raise WaitTimeoutError(
                         f"Timeout waiting for order {self._order_id} to reach "
@@ -277,7 +277,7 @@ class NewOrder:
                 print(f"Timed out — {filled} shares filled so far")
             ```
         """
-        start_time = time.time()
+        start_time = time.monotonic()
         last_seen_order: Optional["Order"] = None
 
         while True:
@@ -291,7 +291,7 @@ class NewOrder:
                 on_partial_fill(order)
 
             if timeout is not None:
-                elapsed = time.time() - start_time
+                elapsed = time.monotonic() - start_time
                 if elapsed >= timeout:
                     raise WaitTimeoutError(
                         f"Order {self._order_id} did not fill within {timeout}s. "

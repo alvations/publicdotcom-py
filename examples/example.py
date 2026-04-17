@@ -145,8 +145,8 @@ def main() -> None:
             print(f"Order details: {order_details}\n\n")
 
             # cancel and replace the order
-            # NOTE: cancel-and-replace currently supports crypto (quantity-based) orders
-            # and options orders only. Equity support is coming soon.
+            # NOTE: cancel-and-replace supports equity, crypto (quantity-based),
+            # and options orders. Equity support was added on 2026-03-26.
             print("Cancelling and replacing the order with an updated limit price...")
             replacement = public_api_client.cancel_and_replace_order(
                 CancelAndReplaceRequest(

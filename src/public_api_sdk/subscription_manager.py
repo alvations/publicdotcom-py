@@ -6,6 +6,7 @@ import uuid
 from typing import Dict, List, Optional, Set, Callable
 from concurrent.futures import ThreadPoolExecutor
 
+from .exceptions import APIError
 from .models import (
     OrderInstrument,
     Quote,
@@ -209,7 +210,7 @@ class PriceSubscriptionManager:
                     self.executor, self.get_quotes_func, instruments
                 )
                 return quotes
-            except (ConnectionError, TimeoutError, ValueError, TypeError) as e:
+            except (OSError, TimeoutError, ValueError, TypeError, APIError) as e:
                 last_exc = e
                 logger.error("Error fetching quotes (attempt %d): %s", retries + 1, e)
 

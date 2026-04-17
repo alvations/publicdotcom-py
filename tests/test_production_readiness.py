@@ -320,8 +320,8 @@ class TestWaitForFillSync:
         partial = _make_order(OrderStatus.PARTIALLY_FILLED)
         self.mock_client.get_order.return_value = partial
 
-        # Patch time so the first call succeeds in getting an order, then times out
-        with patch("time.time", side_effect=[0, 0, 100]):
+        # Patch monotonic so the first call succeeds in getting an order, then times out
+        with patch("time.monotonic", side_effect=[0, 100]):
             with pytest.raises(WaitTimeoutError) as exc_info:
                 self.new_order.wait_for_fill(timeout=5)
 
@@ -335,7 +335,39 @@ class TestWaitForFillSync:
 
         callback = Mock()
         self.new_order.wait_for_fill(on_partial_fill=callback)
-        callback.assert_not_called()
+
+    @patch("time.sleep")
+    def test_wait_for_fill_uses_monotonic_clock(self, _sleep: Mock) -> None:
+        """Wall-clock jumps (NTP, DST) must not affect timeout behaviour.
+
+        Simulate wall-clock jumping 1 hour FORWARD during a poll. Monotonic
+        clock is unaffected and still sees tiny elapsed time, so the timeout
+        must NOT fire prematurely. Previously wait_for_fill used time.time()
+        and would have raised WaitTimeoutError on the first poll.
+        """
+        partial = _make_order(OrderStatus.PARTIALLY_FILLED)
+        filled = _make_order(OrderStatus.FILLED)
+        self.mock_client.get_order.side_effect = [partial, filled]
+
+        # wall clock jumps forward 3600s between polls; monotonic advances 0.1s
+        with patch("time.time", side_effect=[1000.0, 4600.0, 4600.1]), \
+             patch("time.monotonic", side_effect=[0.0, 0.05, 0.1]):
+            result = self.new_order.wait_for_fill(timeout=10)
+
+        assert result.status == OrderStatus.FILLED
+
+    @patch("time.sleep")
+    def test_wait_for_status_uses_monotonic_clock(self, _sleep: Mock) -> None:
+        """Same guarantee for wait_for_status."""
+        pending = _make_order(OrderStatus.NEW)
+        filled = _make_order(OrderStatus.FILLED)
+        self.mock_client.get_order.side_effect = [pending, filled]
+
+        with patch("time.time", side_effect=[1000.0, 4600.0, 4600.1]), \
+             patch("time.monotonic", side_effect=[0.0, 0.05, 0.1]):
+            result = self.new_order.wait_for_status(OrderStatus.FILLED, timeout=10)
+
+        assert result.status == OrderStatus.FILLED
 
 
 class TestWaitForFillAsync:

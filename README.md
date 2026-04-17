@@ -587,7 +587,7 @@ client.cancel_order(
 
 Atomically cancel an existing open order and submit a replacement with updated parameters in a single API call.
 
-> **Note:** Cancel-and-replace currently supports **crypto (quantity-based) orders** and **options orders** only. Equity order support is coming soon.
+> **Note:** Cancel-and-replace supports **equity orders**, **crypto (quantity-based) orders**, and **options orders**. Equity support was added on 2026-03-26.
 
 ```python
 from public_api_sdk import CancelAndReplaceRequest
@@ -882,7 +882,7 @@ await client.cancel_order(order_id="ORDER-ID")
 
 Atomically cancel an existing open order and submit a replacement.
 
-> **Note:** Cancel-and-replace currently supports **crypto (quantity-based) orders** and **options orders** only. Equity order support is coming soon.
+> **Note:** Cancel-and-replace supports **equity orders**, **crypto (quantity-based) orders**, and **options orders**. Equity support was added on 2026-03-26.
 
 ```python
 from public_api_sdk import CancelAndReplaceRequest
@@ -1108,7 +1108,7 @@ See `example_async_client.py` for a full async example that demonstrates:
 - API-key authentication with the async context manager
 - Concurrent account + portfolio fetch with `asyncio.gather`
 - One-off quote snapshot before subscribing
-- Cancel and replace an open order (commented-out template; crypto/options only)
+- Cancel and replace an open order (commented-out template; equity, crypto, and options)
 - Two independent async price subscriptions (one per symbol, 1-second polling)
 - Async callbacks with bid-ask spread and percentage-change tracking
 - Mid-run pause and resume of an individual subscription

@@ -667,3 +667,65 @@ class TestClose:
         client._subscription_manager.stop.assert_called_once()
         client._order_subscription_manager.stop.assert_called_once()
         client.api_client.close.assert_called_once()
+
+
+class TestDocumentationIsCurrent:
+    """Regression guards against documentation drift from the real API.
+
+    The public.com changelog is authoritative; these checks catch stale
+    capability claims that have been refuted by a subsequent API change.
+    """
+
+    def test_no_outdated_equity_cancel_replace_disclaimer(self) -> None:
+        """Equity cancel-and-replace was added on 2026-03-26 per the changelog.
+
+        Any example/README still saying 'equity coming soon' is misleading.
+        """
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parent.parent
+        paths_to_check = [
+            repo_root / "README.md",
+            *(repo_root / "examples").glob("*.py"),
+        ]
+        offenders = []
+        for path in paths_to_check:
+            if not path.exists():
+                continue
+            text = path.read_text(encoding="utf-8").lower()
+            if "equity support is coming soon" in text:
+                offenders.append(str(path.relative_to(repo_root)))
+            if "crypto/options only" in text:
+                offenders.append(str(path.relative_to(repo_root)))
+        assert not offenders, (
+            f"Outdated 'equity coming soon' claim found in: {offenders}. "
+            f"Equity cancel-and-replace was released 2026-03-26."
+        )
+
+
+class TestDocstringsHaveNoLiteralEscapes:
+    """Regression test: public method docstrings must not contain literal "\\n".
+
+    Previously, get_order/cancel_order had stray "\\n\\n" / "\\n" tokens in their
+    bodies. Python interprets those as newlines, producing triple-blank lines
+    in ``help()`` output and rendered Sphinx docs. Detect any regression.
+    """
+
+    def test_no_stray_backslash_n_in_client_methods(self) -> None:
+        import inspect
+        from public_api_sdk.public_api_client import PublicApiClient
+
+        for name, member in inspect.getmembers(PublicApiClient, predicate=inspect.isfunction):
+            if name.startswith("_"):
+                continue
+            doc = inspect.getdoc(member)
+            if doc is None:
+                continue
+            # doc has real newlines; a literal "\n" in source shows up as two chars here
+            # but inspect.getdoc normalizes newlines. Easier check: look at raw __doc__.
+            raw = member.__doc__ or ""
+            # triple consecutive newlines indicate a stray "\n\n" escape sequence
+            assert "\n\n\n" not in raw, (
+                f"PublicApiClient.{name} docstring has triple-newline run, "
+                f"likely a stray literal '\\n' escape sequence."
+            )

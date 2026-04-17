@@ -97,8 +97,15 @@ class ApiKeyAuthProvider(AuthProvider):
         # store token and expiry time
         self._access_token = response.get("accessToken")
         if self._access_token:
-            # calculate expiry time (subtract 5 minutes for safety buffer)
-            expires_in_seconds = (self._validity_minutes - 5) * 60
+            # Safety buffer: re-fetch the token before the server-side
+            # expiration to avoid 401s from clock skew or in-flight requests.
+            # Use 5 minutes, but never more than half the validity window —
+            # otherwise a 5-minute validity (the allowed minimum) would
+            # produce a zero-or-negative lifetime and every call would
+            # trigger a refresh.
+            validity_seconds = self._validity_minutes * 60
+            safety_buffer_seconds = min(300, validity_seconds // 2)
+            expires_in_seconds = validity_seconds - safety_buffer_seconds
             self._access_token_expires_at = time.time() + expires_in_seconds
 
             self.api_client.set_auth_header(self._access_token)
