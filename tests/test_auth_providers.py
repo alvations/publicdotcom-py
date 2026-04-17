@@ -93,6 +93,53 @@ class TestApiKeyAuthProvider:
         assert self.provider._access_token_expires_at is None
         self.api_client.remove_auth_header.assert_called_once()
 
+    def test_minimum_validity_does_not_expire_immediately(self) -> None:
+        """A 5-minute validity (the allowed minimum) previously resulted in a
+        zero-lifetime token because the fixed 5-minute safety buffer equalled
+        the validity. Every API call would have triggered a fresh token
+        request. The buffer is now capped at half the validity window."""
+        api_client = Mock(spec=ApiClient)
+        api_client.post.return_value = {"accessToken": "token_min"}
+        provider = ApiKeyAuthProvider(
+            api_client=api_client, api_secret_key="s", validity_minutes=5
+        )
+
+        before = time.time()
+        provider.get_access_token()
+        after = time.time()
+
+        # With validity=5min (300s), buffer = min(300, 150) = 150s
+        # so expires_at should be ~150s in the future, not "now".
+        assert provider._access_token_expires_at is not None
+        lifetime = provider._access_token_expires_at - after
+        assert lifetime > 0, f"token expired immediately (lifetime={lifetime}s)"
+        # Sanity: should be close to 150s (half of 300s).
+        assert 140 <= lifetime <= 150
+        # Token must read as valid right after creation.
+        assert provider._is_token_valid()
+        # Second call within the lifetime must NOT re-POST.
+        api_client.post.reset_mock()
+        provider.get_access_token()
+        api_client.post.assert_not_called()
+        _ = before  # silence unused-var linter
+
+    def test_long_validity_uses_5_minute_buffer(self) -> None:
+        """For validity >= 10 min, the buffer should remain at the original
+        5 minutes — the cap only activates for short windows."""
+        api_client = Mock(spec=ApiClient)
+        api_client.post.return_value = {"accessToken": "token_long"}
+        provider = ApiKeyAuthProvider(
+            api_client=api_client, api_secret_key="s", validity_minutes=60
+        )
+
+        provider.get_access_token()
+        after = time.time()
+
+        # 60 * 60 - min(300, 1800) = 3600 - 300 = 3300s
+        assert provider._access_token_expires_at is not None
+        lifetime = provider._access_token_expires_at - after
+        assert 3290 <= lifetime <= 3300
+
 
 class TestOAuthAuthProvider:
     """Tests for OAuth authentication provider."""
